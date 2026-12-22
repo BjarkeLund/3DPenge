@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>3DPenge – Timer</title>
+  <meta name="theme-color" content="#1f4e79">
+  <meta name="description" content="Registrér arbejdstimer og udfyld timesedlen automatisk.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="3DPenge">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>3DPenge</h1>
+    <span id="top-month" class="muted"></span>
+  </header>
+
+  <div id="running" class="running" hidden>
+    <div>
+      <strong>Du er tjekket ind</strong>
+      <div id="running-text" class="small"></div>
+    </div>
+    <button class="btn primary" data-action="checkout">Tjek ud</button>
+  </div>
+
+  <main>
+    <!-- HJEM -->
+    <section id="view-home" class="view">
+      <div id="notices"></div>
+
+      <div class="actions">
+        <button class="btn big primary" data-action="quick-add">
+          <span class="icon">＋</span> Registrér tid
+        </button>
+        <button class="btn big" id="btn-checkin" data-action="checkin">
+          <span class="icon">⏱</span> <span>Tjek ind</span>
+        </button>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label" id="stat-month-label">Denne måned</div>
+          <div class="stat-value" id="stat-month">0,00 t</div>
+          <div class="stat-sub" id="stat-month-sub"></div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Ikke indsendt</div>
+          <div class="stat-value" id="stat-pending">0,00 t</div>
+          <div class="stat-sub" id="stat-pending-sub"></div>
+        </div>
+      </div>
+
+      <h2>Seneste</h2>
+      <ul id="recent" class="entries"></ul>
+      <button class="btn link" data-goto="history">Se alle registreringer →</button>
+    </section>
+
+    <!-- HISTORIK -->
+    <section id="view-history" class="view" hidden>
+      <h2>Registreringer</h2>
+      <div id="history"></div>
+    </section>
+
+    <!-- TIMESEDDEL -->
+    <section id="view-export" class="view" hidden>
+      <h2>Lav timeseddel</h2>
+      <div id="export-notices"></div>
+
+      <div class="card">
+        <div class="row between">
+          <label class="check"><input type="checkbox" id="exp-show-submitted"> Vis også indsendte</label>
+          <span>
+            <button class="btn small" id="exp-all">Alle</button>
+            <button class="btn small" id="exp-none">Ingen</button>
+          </span>
+        </div>
+        <ul id="exp-list" class="entries selectable"></ul>
+      </div>
+
+      <div class="card">
+        <label>Dato for fremsendelse
+          <input type="date" id="exp-date">
+        </label>
+        <div id="exp-summary" class="summary"></div>
+        <label class="check"><input type="checkbox" id="exp-mark" checked> Markér som indsendt, når jeg downloader eller sender</label>
+      </div>
+
+      <div class="actions stack">
+        <button class="btn" id="exp-preview">Forhåndsvis</button>
+        <button class="btn primary" id="exp-mail">Send på mail</button>
+        <button class="btn" id="exp-download">Download PDF</button>
+        <a class="btn link small" id="exp-mailto" href="#">Åbn kun mail (uden vedhæftning)</a>
+      </div>
+
+      <h2>Tidligere timesedler</h2>
+      <ul id="exp-history" class="plain"></ul>
+    </section>
+
+    <!-- INDSTILLINGER -->
+    <section id="view-settings" class="view" hidden>
+      <h2>Indstillinger</h2>
+      <form id="settings-form" class="card form">
+        <h3>Side 1</h3>
+        <label>AU-ID <input name="auId" autocomplete="off"></label>
+        <label>Navn <input name="name" autocomplete="name"></label>
+        <label>Stilling <input name="position" placeholder="fx Studentermedhjælper"></label>
+        <label>Korttidsansættelse
+          <select name="shortTerm">
+            <option value="">Lad stå tom</option>
+            <option value="ja">Ja</option>
+            <option value="nej">Nej</option>
+          </select>
+        </label>
+        <h3>Side 2</h3>
+        <label>Studienummer <input name="studentNo" inputmode="numeric" autocomplete="off"></label>
+        <label>Studieretning <input name="study"></label>
+        <h3>Mail</h3>
+        <label>Modtager <input name="recipient" type="email" placeholder="navn@au.dk"></label>
+        <label>Emne <input name="mailSubject"></label>
+        <label>Tekst <textarea name="mailBody" rows="5"></textarea></label>
+        <p class="hint">Du kan bruge {periode}, {timer} og {navn} i emne og tekst.</p>
+        <h3>Registrering</h3>
+        <label>Afrund tjek ind/ud til
+          <select name="rounding">
+            <option value="0">Ingen afrunding</option>
+            <option value="0.25">Nærmeste kvarter</option>
+            <option value="0.5">Nærmeste halve time</option>
+          </select>
+        </label>
+        <label>Hurtige aktiviteter (én pr. linje)
+          <textarea name="quickActivities" rows="4"></textarea>
+        </label>
+        <label>Hurtige timetal (adskilt af mellemrum)
+          <input name="quickHours" placeholder="1 1,5 2 3 4">
+        </label>
+        <button class="btn primary" type="submit">Gem indstillinger</button>
+      </form>
+
+      <div class="card">
+        <h3>Timeseddel-blanket</h3>
+        <p id="tpl-status" class="small"></p>
+        <p class="hint">Blanketten gemmes kun på denne enhed og ligger ikke i GitHub-projektet.</p>
+        <label class="btn file">Vælg PDF…<input type="file" id="tpl-file" accept="application/pdf,.pdf" hidden></label>
+        <button class="btn danger small" id="tpl-delete" hidden>Fjern</button>
+      </div>
+
+      <div class="card">
+        <h3>Backup</h3>
+        <p id="backup-status" class="small"></p>
+        <p class="hint">Data gemmes kun i denne browser. Tag en backup jævnligt, og gem den fx i OneDrive. Backuppen indeholder også blanketten.</p>
+        <button class="btn primary" id="backup-make">Lav backup</button>
+        <label class="btn file">Gendan backup…<input type="file" id="backup-file" accept="application/json,.json" hidden></label>
+      </div>
+
+      <p class="hint center" id="app-version"></p>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button data-goto="home" class="active"><span>🏠</span>Hjem</button>
+    <button data-goto="history"><span>📋</span>Historik</button>
+    <button data-goto="export"><span>📄</span>Timeseddel</button>
+    <button data-goto="settings"><span>⚙️</span>Indstillinger</button>
+  </nav>
+
+  <!-- Registrér / redigér -->
+  <dialog id="dlg-entry" class="sheet">
+    <form method="dialog" id="entry-form">
+      <h2 id="entry-title">Registrér tid</h2>
+      <label>Dato
+        <input type="date" name="date" required>
+      </label>
+      <div class="chips" id="entry-date-chips">
+        <button type="button" class="chip" data-day="0">I dag</button>
+        <button type="button" class="chip" data-day="-1">I går</button>
+        <button type="button" class="chip" data-day="-2">I forgårs</button>
+      </div>
+      <label>Timer
+        <input name="hours" inputmode="decimal" placeholder="fx 2,5" required autocomplete="off">
+      </label>
+      <div class="chips" id="entry-hour-chips"></div>
+      <div id="entry-times" class="small muted" hidden></div>
+      <label>Hvad har du lavet?
+        <textarea name="activity" rows="3" required placeholder="fx Filamentskifte og oprydning"></textarea>
+      </label>
+      <div class="chips" id="entry-activity-chips"></div>
+      <div id="entry-length" class="hint"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn danger" id="entry-delete" hidden>Slet</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" value="cancel" data-close>Annullér</button>
+        <button type="submit" class="btn primary" value="save">Gem</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Tjek ind -->
+  <dialog id="dlg-checkin" class="sheet">
+    <form method="dialog" id="checkin-form">
+      <h2>Tjek ind</h2>
+      <label>Mødte kl.
+        <input type="time" name="time" required>
+      </label>
+      <div class="chips" data-offset-for="time">
+        <button type="button" class="chip" data-offset="0">Nu</button>
+        <button type="button" class="chip" data-offset="-5">−5 min</button>
+        <button type="button" class="chip" data-offset="-15">−15 min</button>
+        <button type="button" class="chip" data-offset="-30">−30 min</button>
+        <button type="button" class="chip" data-offset="-60">−1 t</button>
+      </div>
+      <p class="hint">Glemte du at tjekke ind? Ret tidspunktet eller brug knapperne.</p>
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Annullér</button>
+        <button type="submit" class="btn primary">Tjek ind</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Tjek ud -->
+  <dialog id="dlg-checkout" class="sheet">
+    <form method="dialog" id="checkout-form">
+      <h2>Tjek ud</h2>
+      <div class="row two">
+        <label>Mødte
+          <input type="time" name="start" required>
+        </label>
+        <label>Gik
+          <input type="time" name="end" required>
+        </label>
+      </div>
+      <div class="chips" data-offset-for="end">
+        <button type="button" class="chip" data-offset="0">Nu</button>
+        <button type="button" class="chip" data-offset="-5">−5 min</button>
+        <button type="button" class="chip" data-offset="-15">−15 min</button>
+        <button type="button" class="chip" data-offset="-30">−30 min</button>
+        <button type="button" class="chip" data-offset="-60">−1 t</button>
+      </div>
+      <label>Timer
+        <input name="hours" inputmode="decimal" required autocomplete="off">
+      </label>
+      <div id="checkout-calc" class="hint"></div>
+      <label>Hvad har du lavet?
+        <textarea name="activity" rows="3" required placeholder="fx Filamentskifte og oprydning"></textarea>
+      </label>
+      <div class="chips" id="checkout-activity-chips"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn danger" id="checkin-cancel">Annullér tjek ind</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Luk</button>
+        <button type="submit" class="btn primary">Gem</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Forhåndsvisning -->
+  <dialog id="dlg-preview" class="sheet wide">
+    <h2>Forhåndsvisning</h2>
+    <div id="preview-body"></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="preview-open">Åbn PDF</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn primary" data-close>Luk</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

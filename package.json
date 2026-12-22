@@ -1,0 +1,10 @@
+{
+  "name": "3dpenge",
+  "private": true,
+  "type": "module",
+  "description": "PWA til tidsregistrering og udfyldning af AU Timeseddel",
+  "scripts": {
+    "serve": "node tools/serve.js",
+    "test:pdf": "node tools/test-pdf.js"
+  }
+}

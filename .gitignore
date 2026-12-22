@@ -1,0 +1,9 @@
+# Never commit the Timeseddel or other personal files
+*.pdf
+*.eml
+3dpenge-backup-*.json
+
+node_modules/
+.DS_Store
+Thumbs.db
+.claude/
