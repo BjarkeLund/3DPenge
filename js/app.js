@@ -2,7 +2,7 @@ import { getState, update, subscribe, uid, getTemplate, saveTemplate, deleteTemp
 import { buildTimeseddel, validateTemplate, formatHours, formatDateDK, ROWS_PER_PAGE } from './timeseddel.js';
 import { canShareFile, share, mailtoUrl, emlDraft } from './mail.js';
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 
 // ---------------------------------------------------------------- helpers
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -297,6 +297,10 @@ function checkoutTimes() {
   return { start, end, date: startDate };
 }
 
+// A check-out more than a minute ahead is "scheduled": the entry is created
+// automatically once that time has passed.
+const isFuture = (d) => d.getTime() - Date.now() > 60000;
+
 function recalcCheckout() {
   if (!checkoutForm.start.value || !checkoutForm.end.value) return;
   const { start, end } = checkoutTimes();
@@ -304,17 +308,21 @@ function recalcCheckout() {
   const step = Number(getState().settings.rounding);
   const rounded = roundHours(raw, step);
   if (!checkoutHoursTouched) checkoutForm.hours.value = formatHours(rounded);
-  $('#checkout-calc').textContent = `Tid: ${fmtDuration(end - start)}` + (step ? ` → afrundet ${fmtH(rounded)}` : '');
+  const planned = isFuture(end);
+  $('#checkout-calc').textContent = `Tid: ${fmtDuration(end - start)}` + (step ? ` → afrundet ${fmtH(rounded)}` : '') +
+    (planned ? ` · du tjekker automatisk ud kl. ${hhmm(end)}` : '');
+  $('#checkout-submit').textContent = planned ? 'Planlæg tjek ud' : 'Tjek ud';
 }
 
 function openCheckout() {
   const ci = getState().checkin;
   if (!ci) return openCheckin();
-  checkoutHoursTouched = false;
+  checkoutHoursTouched = !!ci.hoursManual;
   checkoutForm.start.value = hhmm(new Date(ci.start));
-  checkoutForm.end.value = hhmm(new Date());
+  checkoutForm.end.value = hhmm(ci.scheduledEnd ? new Date(ci.scheduledEnd) : new Date());
+  checkoutForm.hours.value = ci.hours ? formatHours(ci.hours) : '';
   checkoutForm.activity.value = ci.draft ?? '';
-  $$('[data-offset-for] .chip', checkoutForm).forEach((c) => c.classList.toggle('sel', c.dataset.offset === '0'));
+  $$('[data-offset-for] .chip', checkoutForm).forEach((c) => c.classList.toggle('sel', !ci.scheduledEnd && c.dataset.offset === '0'));
   activityChips($('#checkout-activity-chips'), checkoutForm.activity);
   recalcCheckout();
   dlgCheckout.showModal();
@@ -331,6 +339,14 @@ checkoutForm.addEventListener('submit', (e) => {
   if (!hours) return toast('Skriv et gyldigt antal timer');
   if (!activity) return toast('Skriv hvad du har lavet');
   const { start, end, date } = checkoutTimes();
+  if (isFuture(end)) {
+    update((s) => {
+      s.checkin = { start: start.toISOString(), scheduledEnd: end.toISOString(), hours, hoursManual: checkoutHoursTouched, draft: activity };
+    });
+    dlgCheckout.close();
+    toast(`Du tjekker automatisk ud kl. ${hhmm(end)} (${fmtH(hours)})`);
+    return;
+  }
   const now = new Date().toISOString();
   update((s) => {
     s.entries.push({ id: uid(), date, hours, activity, start: start.toISOString(), end: end.toISOString(), createdAt: now, updatedAt: now });
@@ -339,6 +355,22 @@ checkoutForm.addEventListener('submit', (e) => {
   dlgCheckout.close();
   toast(`Tjekket ud – ${fmtH(hours)} registreret`);
 });
+
+// Turns a scheduled check-out into an entry once its time has passed.
+function completeScheduled() {
+  const ci = getState().checkin;
+  if (!ci?.scheduledEnd || new Date(ci.scheduledEnd) > new Date()) return false;
+  const now = new Date().toISOString();
+  update((s) => {
+    s.entries.push({
+      id: uid(), date: isoDate(new Date(ci.start)), hours: ci.hours, activity: ci.draft || '',
+      start: ci.start, end: ci.scheduledEnd, createdAt: now, updatedAt: now,
+    });
+    s.checkin = null;
+  });
+  toast(`Tjekket ud kl. ${hhmm(new Date(ci.scheduledEnd))} – ${fmtH(ci.hours)} registreret`, 5000);
+  return true;
+}
 
 // Closing the checkout sheet without saving keeps the text as a draft.
 dlgCheckout.addEventListener('close', () => {
@@ -349,10 +381,10 @@ dlgCheckout.addEventListener('close', () => {
 });
 
 $('#checkin-cancel').addEventListener('click', () => {
-  if (!confirm('Annullér tjek ind? Der bliver ikke registreret nogen tid.')) return;
+  if (!confirm('Slet dette tjek ind? Der bliver ikke registreret nogen tid.')) return;
   update((s) => { s.checkin = null; });
   dlgCheckout.close();
-  toast('Tjek ind annulleret');
+  toast('Tjek ind slettet');
 });
 
 function renderRunning() {
@@ -360,22 +392,34 @@ function renderRunning() {
   $('#running').hidden = !ci;
   const btn = $('#btn-checkin');
   btn.classList.toggle('is-running', !!ci);
-  btn.querySelector('span:last-child').textContent = ci ? 'Tjek ud' : 'Tjek ind';
+  btn.querySelector('span:last-child').textContent = ci ? (ci.scheduledEnd ? 'Ret tjek ud' : 'Tjek ud') : 'Tjek ind';
+  $('#running-btn').textContent = ci?.scheduledEnd ? 'Ret' : 'Tjek ud';
   if (!ci) return;
   const start = new Date(ci.start);
   const ms = Date.now() - start;
   const sameDay = isoDate(start) === isoDate();
   let txt = `Siden ${sameDay ? '' : formatDateDK(isoDate(start)) + ' '}kl. ${hhmm(start)} · ${fmtDuration(ms)}`;
-  if (ms > 12 * 3600000) txt += ' – har du glemt at tjekke ud?';
+  if (ci.scheduledEnd) txt += ` · tjekker ud kl. ${hhmm(new Date(ci.scheduledEnd))}`;
+  else if (ms > 12 * 3600000) txt += ' – har du glemt at tjekke ud?';
   $('#running-text').textContent = txt;
 }
-setInterval(renderRunning, 30000);
+
+function tick() {
+  if (!completeScheduled()) renderRunning();
+}
+setInterval(tick, 30000);
+
+function greetRunning() {
+  if (completeScheduled()) return;
+  const ci = getState().checkin;
+  if (ci && !ci.scheduledEnd) toast('Tiden kører stadig – husk at tjekke ud');
+}
 
 // Banner pops up again when coming back to the app with time running.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     renderRunning();
-    if (getState().checkin) toast('Tiden kører stadig – husk at tjekke ud');
+    greetRunning();
   }
 });
 
@@ -828,7 +872,7 @@ $('#app-version').textContent = `3DPenge v${APP_VERSION}`;
 render();
 showView(location.hash.slice(1));
 refreshTemplateInfo();
-if (getState().checkin) toast('Tiden kører stadig – husk at tjekke ud');
+greetRunning();
 
 // App shortcuts (long-press the home screen icon): ?action=quick-add / checkin
 const startAction = new URLSearchParams(location.search).get('action');

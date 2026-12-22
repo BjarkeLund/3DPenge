@@ -25,7 +25,7 @@
       <strong>Du er tjekket ind</strong>
       <div id="running-text" class="small"></div>
     </div>
-    <button class="btn primary" data-action="checkout">Tjek ud</button>
+    <button class="btn primary" id="running-btn" data-action="checkout">Tjek ud</button>
   </div>
 
   <main>
@@ -204,9 +204,11 @@
   <dialog id="dlg-checkin" class="sheet">
     <form method="dialog" id="checkin-form">
       <h2 tabindex="-1" autofocus>Tjek ind</h2>
-      <label>Mødte kl.
-        <input type="time" name="time" required>
-      </label>
+      <div class="times one">
+        <label class="time-field">Mødte kl.
+          <input type="time" name="time" required>
+        </label>
+      </div>
       <div class="chips" data-offset-for="time">
         <button type="button" class="chip" data-offset="0">Nu</button>
         <button type="button" class="chip" data-offset="-5">−5 min</button>
@@ -227,21 +229,23 @@
   <dialog id="dlg-checkout" class="sheet">
     <form method="dialog" id="checkout-form">
       <h2 tabindex="-1" autofocus>Tjek ud</h2>
-      <div class="row two">
-        <label>Mødte
+      <div class="times">
+        <label class="time-field">Mødte
           <input type="time" name="start" required>
         </label>
-        <label>Gik
+        <span class="times-arrow" aria-hidden="true">→</span>
+        <label class="time-field">Går
           <input type="time" name="end" required>
         </label>
       </div>
       <div class="chips" data-offset-for="end">
         <button type="button" class="chip" data-offset="0">Nu</button>
-        <button type="button" class="chip" data-offset="-5">−5 min</button>
-        <button type="button" class="chip" data-offset="-15">−15 min</button>
-        <button type="button" class="chip" data-offset="-30">−30 min</button>
-        <button type="button" class="chip" data-offset="-60">−1 t</button>
+        <button type="button" class="chip" data-offset="5">+5 min</button>
+        <button type="button" class="chip" data-offset="15">+15 min</button>
+        <button type="button" class="chip" data-offset="30">+30 min</button>
+        <button type="button" class="chip" data-offset="60">+1 t</button>
       </div>
+      <p class="hint">Skal du arbejde lidt endnu? Vælg et tidspunkt frem i tiden, så tjekker appen automatisk ud.</p>
       <label>Timer
         <input name="hours" inputmode="decimal" required autocomplete="off">
       </label>
@@ -251,10 +255,10 @@
       </label>
       <div class="chips" id="checkout-activity-chips"></div>
       <div class="dialog-actions">
-        <button type="button" class="btn danger" id="checkin-cancel">Annullér tjek ind</button>
+        <button type="button" class="btn danger" id="checkin-cancel">Slet</button>
         <span class="spacer"></span>
         <button type="button" class="btn" data-close>Luk</button>
-        <button type="submit" class="btn primary">Gem</button>
+        <button type="submit" class="btn primary" id="checkout-submit">Tjek ud</button>
       </div>
     </form>
   </dialog>

@@ -1,6 +1,6 @@
 // Offline cache for the app shell. Bump VERSION on every release so phones
 // pick up the new files.
-const VERSION = '3dpenge-v0.2.0';
+const VERSION = '3dpenge-v0.3.0';
 const FILES = [
   './',
   'index.html',
