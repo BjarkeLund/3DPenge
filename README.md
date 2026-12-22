@@ -32,10 +32,10 @@ A browser can't attach a file to a `mailto:` link, so:
 
 ## Hosting on GitHub Pages
 
-1. Create a repository on GitHub and push this folder.
-2. **Settings → Pages → Build and deployment:** Source = *Deploy from a branch*, Branch = `main`, folder `/ (root)`.
-3. The app will be at `https://<user>.github.io/<repo>/`.
-4. On your phone: open the link, then choose *Add to Home Screen* (iPhone: Share → Add to Home Screen).
+The app is deployed by [.github/workflows/pages.yml](.github/workflows/pages.yml) on every push to `main`
+(Settings → Pages → Source = *GitHub Actions*). Only the app files are published, not `tools/`.
+
+Live at **https://bjarkelund.github.io/3DPenge/**. On your phone: open the link, then choose *Add to Home Screen* (iPhone: Share → Add to Home Screen).
 
 ## Releasing a new version
 
