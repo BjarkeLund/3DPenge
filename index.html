@@ -2,7 +2,7 @@
 <html lang="da">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>3DPenge – Timer</title>
   <meta name="theme-color" content="#1f4e79">
   <meta name="description" content="Registrér arbejdstimer og udfyld timesedlen automatisk.">
@@ -121,9 +121,10 @@
         <label>Studieretning <input name="study"></label>
         <h3>Mail</h3>
         <label>Modtager <input name="recipient" type="email" placeholder="navn@au.dk"></label>
-        <label>Emne <input name="mailSubject"></label>
+        <label>CC <input name="cc" type="email" placeholder="navn@au.dk"></label>
+        <p class="hint">Emnet bliver automatisk dit navn og måneden, fx "Test Testesen - December 2026".</p>
         <label>Tekst <textarea name="mailBody" rows="5"></textarea></label>
-        <p class="hint">Du kan bruge {periode}, {timer} og {navn} i emne og tekst.</p>
+        <p class="hint">Du kan bruge {måned}, {periode} (datointerval), {timer} og {navn} i teksten.</p>
         <h3>Registrering</h3>
         <label>Afrund tjek ind/ud til
           <select name="rounding">
@@ -171,7 +172,7 @@
   <!-- Registrér / redigér -->
   <dialog id="dlg-entry" class="sheet">
     <form method="dialog" id="entry-form">
-      <h2 id="entry-title">Registrér tid</h2>
+      <h2 id="entry-title" tabindex="-1" autofocus>Registrér tid</h2>
       <label>Dato
         <input type="date" name="date" required>
       </label>
@@ -202,7 +203,7 @@
   <!-- Tjek ind -->
   <dialog id="dlg-checkin" class="sheet">
     <form method="dialog" id="checkin-form">
-      <h2>Tjek ind</h2>
+      <h2 tabindex="-1" autofocus>Tjek ind</h2>
       <label>Mødte kl.
         <input type="time" name="time" required>
       </label>
@@ -225,7 +226,7 @@
   <!-- Tjek ud -->
   <dialog id="dlg-checkout" class="sheet">
     <form method="dialog" id="checkout-form">
-      <h2>Tjek ud</h2>
+      <h2 tabindex="-1" autofocus>Tjek ud</h2>
       <div class="row two">
         <label>Mødte
           <input type="time" name="start" required>
@@ -260,7 +261,7 @@
 
   <!-- Forhåndsvisning -->
   <dialog id="dlg-preview" class="sheet wide">
-    <h2>Forhåndsvisning</h2>
+    <h2 tabindex="-1" autofocus>Forhåndsvisning</h2>
     <div id="preview-body"></div>
     <div class="dialog-actions">
       <button type="button" class="btn" id="preview-open">Åbn PDF</button>

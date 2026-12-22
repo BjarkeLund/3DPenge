@@ -28,6 +28,8 @@ A browser can't attach a file to a `mailto:` link, so:
 | Phone | Opens the share sheet with the PDF attached. Pick Outlook. The recipient is copied to the clipboard. |
 | Computer | Downloads an `.eml` draft (To, subject, text and PDF). Opening it gives an editable draft in classic Outlook. |
 
+The mail goes to the recipient and CC set in Settings. The subject is always "<name> - <month>", for example "Test Testesen - December 2026". The month is the one with the most hours in the selected entries.
+
 "Åbn kun mail" opens a normal `mailto:` mail with no attachment.
 
 ## Hosting on GitHub Pages

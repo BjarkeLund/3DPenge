@@ -14,8 +14,8 @@ export async function share(file, subject, body) {
   await navigator.share({ files: [file], title: subject, text: body });
 }
 
-export function mailtoUrl(to, subject, body) {
-  const q = `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+export function mailtoUrl(to, subject, body, cc = '') {
+  const q = (cc ? `cc=${encodeURIComponent(cc).replace(/%40/g, '@')}&` : '') + `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   return `mailto:${encodeURIComponent(to).replace(/%40/g, '@')}?${q}`;
 }
 
@@ -28,11 +28,12 @@ function wrap76(b64) {
   return b64.replace(/.{1,76}/g, '$&\r\n');
 }
 
-export function emlDraft({ to, subject, body, filename, pdfBytes }) {
+export function emlDraft({ to, cc, subject, body, filename, pdfBytes }) {
   const boundary = '----3dpenge' + Math.random().toString(36).slice(2);
   const bodyB64 = btoa(unescape(encodeURIComponent(body.replace(/\r?\n/g, '\r\n'))));
   const lines = [
     `To: ${to}`,
+    ...(cc ? [`Cc: ${cc}`] : []),
     `Subject: ${encWord(subject)}`,
     'X-Unsent: 1',
     'MIME-Version: 1.0',

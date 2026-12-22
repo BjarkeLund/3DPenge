@@ -2,7 +2,7 @@ import { getState, update, subscribe, uid, getTemplate, saveTemplate, deleteTemp
 import { buildTimeseddel, validateTemplate, formatHours, formatDateDK, ROWS_PER_PAGE } from './timeseddel.js';
 import { canShareFile, share, mailtoUrl, emlDraft } from './mail.js';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 
 // ---------------------------------------------------------------- helpers
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -106,6 +106,24 @@ document.addEventListener('click', (e) => {
   const act = e.target.closest('[data-action]');
   if (act) actions[act.dataset.action]?.();
 });
+// iOS does not shrink the page when the keyboard opens; it covers it. Track the
+// keyboard height via visualViewport so sheets can sit above it, and keep the
+// focused field visible.
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const syncKeyboard = () => {
+    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    document.documentElement.style.setProperty('--kb', kb + 'px');
+    document.documentElement.classList.toggle('kb-open', kb > 80);
+  };
+  vv.addEventListener('resize', syncKeyboard);
+  vv.addEventListener('scroll', syncKeyboard);
+}
+document.addEventListener('focusin', (e) => {
+  if (!e.target.matches('input, textarea, select') || !e.target.closest('dialog')) return;
+  setTimeout(() => e.target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 350);
+});
+
 // Tap on the backdrop closes a sheet.
 $$('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
 
@@ -141,7 +159,6 @@ function activityChips(container, textarea) {
     if (chip.dataset.replace || !cur) textarea.value = text;
     else if (!cur.toLowerCase().includes(text.toLowerCase())) textarea.value = `${cur}, ${text.charAt(0).toLowerCase() + text.slice(1)}`;
     textarea.dispatchEvent(new Event('input'));
-    textarea.focus();
   };
 }
 
@@ -176,7 +193,6 @@ function openEntry(entry = null) {
   syncEntryChips();
   lengthHint(entryForm.activity, $('#entry-length'));
   dlgEntry.showModal();
-  if (!entry) entryForm.hours.focus({ preventScroll: true });
 }
 
 function syncEntryChips() {
@@ -493,10 +509,29 @@ function periodLabel(list) {
   return `${formatDateDK(first)} – ${formatDateDK(last)}`;
 }
 
+// The month the timesheet is for: the month with the most hours
+// (a sheet can include a few days from the previous month).
+function mainMonth(list) {
+  const hours = new Map();
+  for (const e of list) {
+    const k = e.date.slice(0, 7);
+    hours.set(k, (hours.get(k) || 0) + Number(e.hours));
+  }
+  let best = null;
+  for (const [k, h] of hours) if (!best || h > hours.get(best) || (h === hours.get(best) && k > best)) best = k;
+  return best ? cap(monthLabel(best)) : '';
+}
+
+function mailSubject(list) {
+  const name = getState().settings.name.trim();
+  return name ? `${name} - ${mainMonth(list)}` : `Timeseddel ${mainMonth(list)}`;
+}
+
 function fillTemplate(str, list) {
   const st = getState().settings;
   return String(str || '')
     .replaceAll('{periode}', periodLabel(list))
+    .replaceAll('{måned}', mainMonth(list))
     .replaceAll('{timer}', formatHours(sum(list)))
     .replaceAll('{navn}', st.name || '');
 }
@@ -541,7 +576,7 @@ function renderExport() {
 
   const ready = sel.length > 0 && !!templateInfo;
   ['#exp-preview', '#exp-mail', '#exp-download'].forEach((id) => ($(id).disabled = !ready));
-  $('#exp-mailto').href = mailtoUrl(s.settings.recipient || '', fillTemplate(s.settings.mailSubject, sel), fillTemplate(s.settings.mailBody, sel));
+  $('#exp-mailto').href = mailtoUrl(s.settings.recipient || '', mailSubject(sel), fillTemplate(s.settings.mailBody, sel), s.settings.cc);
 
   const ex = [...s.exports].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   $('#exp-history').innerHTML = ex.length ? ex.map((x) => `
@@ -626,18 +661,18 @@ $('#exp-download').addEventListener('click', (e) => withBusy(e.currentTarget, as
 $('#exp-mail').addEventListener('click', (e) => withBusy(e.currentTarget, async () => {
   const st = getState().settings;
   const res = await generate();
-  const subject = fillTemplate(st.mailSubject, res.list);
+  const subject = mailSubject(res.list);
   const body = fillTemplate(st.mailBody, res.list);
   const file = new File([res.bytes], res.filename, { type: 'application/pdf' });
   if (isTouch() && canShareFile(file)) {
-    // Share sheets cannot preset a recipient, so put it on the clipboard.
+    // Share sheets cannot preset recipients, so put the address on the clipboard.
     if (st.recipient) await navigator.clipboard?.writeText(st.recipient).catch(() => {});
     await share(file, subject, body);
     markSubmitted(res);
-    toast(st.recipient ? `Modtager (${st.recipient}) er kopieret – indsæt den i mailen` : 'Delt');
+    toast(st.recipient ? `Modtager (${st.recipient}) er kopieret – indsæt den i mailen${st.cc ? `, og sæt ${st.cc} på CC` : ''}` : 'Delt', 7000);
   } else {
     if (!st.recipient) toast('Tip: Sæt en modtager i indstillinger');
-    const eml = emlDraft({ to: st.recipient || '', subject, body, filename: res.filename, pdfBytes: res.bytes });
+    const eml = emlDraft({ to: st.recipient || '', cc: st.cc || '', subject, body, filename: res.filename, pdfBytes: res.bytes });
     downloadBlob(eml, res.filename.replace(/\.pdf$/, '.eml'));
     markSubmitted(res);
     toast('Mailkladde downloadet – åbn .eml-filen, så åbner den i Outlook', 6000);
@@ -704,7 +739,7 @@ settingsForm.addEventListener('submit', (e) => {
       studentNo: f.studentNo.value.trim(),
       study: f.study.value.trim(),
       recipient: f.recipient.value.trim(),
-      mailSubject: f.mailSubject.value,
+      cc: f.cc.value.trim(),
       mailBody: f.mailBody.value,
       rounding: Number(f.rounding.value),
       quickActivities: f.quickActivities.value.split('\n').map((x) => x.trim()).filter(Boolean),

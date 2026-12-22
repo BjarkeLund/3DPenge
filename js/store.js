@@ -11,8 +11,8 @@ export const DEFAULT_SETTINGS = {
   study: '',
   shortTerm: '', // '', 'ja', 'nej'
   recipient: '',
-  mailSubject: 'Timeseddel {periode}',
-  mailBody: 'Hej\n\nHermed min timeseddel for {periode} ({timer} timer).\n\nVenlig hilsen\n{navn}',
+  cc: '',
+  mailBody: 'Hej\n\nHermed min timeseddel for {måned} ({timer} timer).\n\nVenlig hilsen\n{navn}',
   rounding: 0.25, // hours; 0 = no rounding
   quickActivities: ['Filamentskifte', 'Oprydning', 'Print', 'Vedligehold af printere'],
   quickHours: [1, 1.5, 2, 2.5, 3, 4],
@@ -37,7 +37,13 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return emptyState();
     const s = JSON.parse(raw);
-    return { ...emptyState(), ...s, settings: { ...DEFAULT_SETTINGS, ...(s.settings || {}) } };
+    const settings = { ...DEFAULT_SETTINGS, ...(s.settings || {}) };
+    // v0.2: subject is fixed (name + month); old default body used {periode}.
+    delete settings.mailSubject;
+    if (settings.mailBody === 'Hej\n\nHermed min timeseddel for {periode} ({timer} timer).\n\nVenlig hilsen\n{navn}') {
+      settings.mailBody = DEFAULT_SETTINGS.mailBody;
+    }
+    return { ...emptyState(), ...s, settings };
   } catch (e) {
     console.error('Kunne ikke læse data', e);
     return emptyState();
